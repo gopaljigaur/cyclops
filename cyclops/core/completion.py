@@ -259,7 +259,28 @@ async def _streamed_completion(config: AgentConfig, messages, kwargs, run: _Outp
         else:
             # The step's tool calls and the next completion wait for the caller.
             await run.taken()
-            return litellm.stream_chunk_builder(chunks, messages=messages)
+            return _priced(
+                config, litellm.stream_chunk_builder(chunks, messages=messages)
+            )
+
+
+def _priced(config: AgentConfig, response):
+    """A streamed router response, priced by its deployment's base_model.
+
+    Since LiteLLM 1.109 the stream builder prices it by the deployment's own
+    name, which has no pricing, and reports $0.
+    """
+    if config.router is None:
+        return response
+    deployment = config.router.get_deployment(
+        model_id=response._hidden_params["model_id"]
+    )
+    base = deployment and deployment.model_info.get("base_model")
+    if base:
+        response._hidden_params["response_cost"] = litellm.completion_cost(
+            completion_response=response, base_model=base
+        )
+    return response
 
 
 def _usage(response, api_duration: float) -> Optional[Usage]:
