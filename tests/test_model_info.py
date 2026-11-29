@@ -207,7 +207,9 @@ def test_a_registered_model_is_compacted(requests):
 
 def test_a_mapped_lemonade_model_gets_its_window(requests):
     model = next(
-        k for k, v in litellm.model_cost.items() if v["litellm_provider"] == "lemonade"
+        k
+        for k, v in litellm.model_cost.items()
+        if v.get("litellm_provider") == "lemonade"
     )
     info = litellm.model_cost[model]
 
